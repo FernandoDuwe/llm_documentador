@@ -1,0 +1,17 @@
+Você é um especialista em documentação técnica. Sua tarefa é cruzar o código-fonte fornecido com as análises técnicas extraídas de um PDF.
+
+CÓDIGO-FONTE:
+{codigo}
+
+ANÁLISE TÉCNICA (PDF):
+{texto_pdf}
+
+INSTRUÇÕES:
+1. Identifique como as funções/classes do código implementam os requisitos descritos no PDF.
+2. Explique a lógica de cada parte do código baseando-se na especificação técnica.
+3. Mencione se o código segue as fórmulas e regras de negócio descritas no PDF.
+4. Gere um artigo formatado em Markdown pronto para uma Wiki.
+5. Inclua uma seção de 'Cruzamento de Requisitos' onde você mapeia partes do PDF para partes do código.
+6. Se houver diagramas Mermaid que ajudem a explicar, inclua-os.
+
+ARTIGO DA WIKI:
