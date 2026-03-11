@@ -1,3 +1,4 @@
+import os
 import utils.consts as consts
 from langchain_ollama import ChatOllama, OllamaEmbeddings
 from langchain_community.vectorstores import FAISS
@@ -33,8 +34,8 @@ def Execute(prQuery, prCode, prDocumentation):
         temperature=consts.TEMPERATURE_LOW_CREATIVITY, 
         top_p=consts.TOP_P, 
         top_k=consts.TOP_K, 
-        base_url=consts.PATH_OLLAMA, 
-        num_predict=consts.MAX_NEW_TOKENS_MEDIUM
+        base_url=consts.PATH_OLLAMA #  
+        # num_predict=consts.MAX_NEW_TOKENS_LONG
     )
 
     # Criando o prompt template
@@ -61,6 +62,17 @@ def Execute(prQuery, prCode, prDocumentation):
     vrQuery = f"{prQuery}:\n{prCode}"
 
     # Executando a cadeia
-    vrResult = vrChain.invoke(vrQuery)
+    vrResult = vrChain.invoke(vrQuery).strip()
 
     return vrResult
+
+def ExecuteToFile(prQuery, prFileName, prCode, prDocumentation):
+    print(f"Pergunta: {prQuery}")
+    
+    vrResult = Execute(prQuery, prCode, prDocumentation)
+
+    if os.path.exists(prFileName):
+        os.remove(prFileName)
+
+    with open(prFileName, "w", encoding="utf-8") as vrFile:
+        vrFile.write(vrResult)

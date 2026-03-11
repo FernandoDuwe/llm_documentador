@@ -5,7 +5,7 @@ def extract_pdf(prFilePath):
     return vrPDF
 
 def extract_text(prFilePath):
-    with open(prFilePath, 'r') as file:
+    with open(prFilePath, 'r', encoding="utf-8") as file:
         vrText = file.read()
 
     return vrText

@@ -12,11 +12,12 @@ def main():
     vrTextData = extractor.extract_text(consts.PATH_INPUT + "/exemplo_codigo.py")
 
     # Processando
-    vrResult = models.Execute(consts.PROMPT_USER, vrTextData, vrPDFData);
+    vrPrompt = ""
 
-    # Salvando o resultado em um novo arquivo
-    with open(consts.PATH_OUTPUT + "/result.md", "w") as vrFile:
-        vrFile.write(vrResult)
+    with open(consts.FILE_CONFIG_PROMPT_USER, 'r', encoding='utf-8') as vrFile:
+        vrPrompt = vrFile.read()
+
+    models.ExecuteToFile(vrPrompt, consts.PATH_OUTPUT + "/doc_user.md",  vrTextData, vrPDFData);
 
 if __name__ == "__main__":
     main()
