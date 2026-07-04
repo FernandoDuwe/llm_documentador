@@ -1,0 +1,20 @@
+Você é um analista de sistemas experiente.
+
+Com base no código-fonte abaixo, identifique as principais funcionalidades (módulos
+funcionais/áreas de negócio) implementadas pelo sistema. Cada funcionalidade deve
+agrupar um conjunto coerente de regras de negócio relacionadas (ex: "Cadastro de Usuários",
+"Processamento de Pagamentos", "Geração de Relatórios").
+
+CÓDIGO E CONTEXTO:
+<CONTEXTO>
+{context}
+</CONTEXTO>
+
+INSTRUÇÕES:
+1. Liste de 3 a 12 funcionalidades encontradas no código;
+2. Uma funcionalidade por linha, iniciando cada linha com "- ";
+3. Use nomes curtos e objetivos (2 a 5 palavras), em Português-Brasileiro;
+4. Não gere explicações, exemplos ou texto adicional, apenas a lista;
+5. Não repita funcionalidades com o mesmo significado.
+
+RESPONDA SOMENTE COM A LISTA.

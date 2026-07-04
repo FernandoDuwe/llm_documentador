@@ -1,23 +1,49 @@
 import os
+import sys
+
 import utils.consts as consts
 import utils.extractor as extractor
 import utils.models as models
+
+
+def resolve_repo_path():
+    """O caminho do repositório a documentar pode ser informado como argumento
+    de linha de comando (`python src/main.py /caminho/do/repo`), pela variável
+    de ambiente REPO_PATH, ou, na ausência de ambos, assume-se `./input/repository`.
+    """
+    if len(sys.argv) > 1:
+        return sys.argv[1]
+
+    return consts.PATH_REPO_DEFAULT
+
 
 def main():
     os.makedirs(consts.PATH_INPUT, exist_ok=True)
     os.makedirs(consts.PATH_OUTPUT, exist_ok=True)
 
-    # Lendo o conteúdo dos arquivos de entrada
-    vrPDFData = extractor.extract_pdf(consts.PATH_INPUT + "/analise_tecnica.pdf")
-    vrTextData = extractor.extract_text(consts.PATH_INPUT + "/exemplo_codigo.py")
+    vrRepoPath = resolve_repo_path()
 
-    # Processando
-    vrPrompt = ""
+    if not os.path.isdir(vrRepoPath):
+        print(
+            f"Repositório não encontrado em '{vrRepoPath}'.\n"
+            "Coloque o código a ser documentado em './input/repository', informe o caminho "
+            "como argumento (`python src/main.py /caminho/do/repositorio`) ou defina a "
+            "variável de ambiente REPO_PATH."
+        )
+        sys.exit(1)
 
-    with open(consts.FILE_CONFIG_PROMPT_USER, 'r', encoding='utf-8') as vrFile:
-        vrPrompt = vrFile.read()
+    # Contexto complementar opcional (ex: análise técnica/regras de negócio em PDF)
+    vrExtraContext = None
+    if os.path.exists(consts.FILE_ANALISE_TECNICA):
+        print(f"Análise técnica complementar encontrada: {consts.FILE_ANALISE_TECNICA}")
+        vrExtraContext = extractor.extract_pdf(consts.FILE_ANALISE_TECNICA)
 
-    models.ExecuteToFile(vrPrompt, consts.PATH_OUTPUT + "/doc_user.md",  vrTextData, vrPDFData);
+    models.GenerateRepositoryDocumentation(
+        vrRepoPath,
+        consts.PATH_OUTPUT_ARTICLES,
+        prExtraContextText=vrExtraContext,
+    )
+
 
 if __name__ == "__main__":
     main()
