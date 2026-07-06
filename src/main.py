@@ -17,6 +17,27 @@ def resolve_repo_path():
     return consts.PATH_REPO_DEFAULT
 
 
+def resolve_custom_inputs():
+    vrThemes = []
+    vrFunctionalities = []
+
+    for vrArg in sys.argv[2:]:
+        if "=" in vrArg:
+            vrKey, vrValue = vrArg.split("=", 1)
+            if vrKey.lower() == "themes":
+                vrThemes = [item.strip() for item in vrValue.split(",") if item.strip()]
+            elif vrKey.lower() == "functionalities":
+                vrFunctionalities = [item.strip() for item in vrValue.split(",") if item.strip()]
+
+    if not vrThemes:
+        vrThemes = consts.ARTICLE_THEMES.splitlines() if consts.ARTICLE_THEMES else []
+
+    if not vrFunctionalities:
+        vrFunctionalities = consts.CUSTOM_FUNCTIONALITIES.splitlines() if consts.CUSTOM_FUNCTIONALITIES else []
+
+    return vrThemes, vrFunctionalities
+
+
 def main():
     os.makedirs(consts.PATH_INPUT, exist_ok=True)
     os.makedirs(consts.PATH_OUTPUT, exist_ok=True)
@@ -38,10 +59,14 @@ def main():
         print(f"Análise técnica complementar encontrada: {consts.FILE_ANALISE_TECNICA}")
         vrExtraContext = extractor.extract_pdf(consts.FILE_ANALISE_TECNICA)
 
+    vrThemes, vrFunctionalities = resolve_custom_inputs()
+
     models.GenerateRepositoryDocumentation(
         vrRepoPath,
         consts.PATH_OUTPUT_ARTICLES,
         prExtraContextText=vrExtraContext,
+        prThemes=vrThemes,
+        prFunctionalities=vrFunctionalities,
     )
 
 

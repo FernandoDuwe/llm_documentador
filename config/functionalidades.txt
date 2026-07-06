@@ -1,0 +1,2 @@
+Fechamento de ordens em aberto com o MetaTrader
+Abertura de ordens com o MetaTrader

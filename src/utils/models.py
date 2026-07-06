@@ -34,7 +34,22 @@ def CreateVectorStore(prDocuments):
         base_url=consts.PATH_OLLAMA
     )
 
+    if consts.USE_FAISS_CACHE and os.path.isdir(consts.PATH_FAISS_INDEX):
+        try:
+            return FAISS.load_local(
+                consts.PATH_FAISS_INDEX,
+                vrEmbeddings,
+                allow_dangerous_deserialization=True,
+            )
+        except Exception as vrError:
+            print(f"Falha ao carregar o índice FAISS em cache: {vrError}. Recriando...")
+
     vrVectorStore = FAISS.from_documents(vrChunks, vrEmbeddings)
+
+    if consts.USE_FAISS_CACHE:
+        os.makedirs(consts.PATH_FAISS_INDEX, exist_ok=True)
+        vrVectorStore.save_local(consts.PATH_FAISS_INDEX)
+
     return vrVectorStore
 
 
@@ -149,12 +164,29 @@ def _unique_filename(prUsedNames, prBaseSlug):
     return vrCandidate
 
 
+def _load_article_format_template():
+    vrTemplate = getattr(consts, "ARTICLE_FORMAT_TEMPLATE", None)
+    if vrTemplate:
+        return vrTemplate
+
+    if os.path.exists(consts.FILE_CONFIG_ARTICLE_FORMAT):
+        with open(consts.FILE_CONFIG_ARTICLE_FORMAT, "r", encoding="utf-8") as vrFile:
+            return vrFile.read().strip("\n")
+
+    return "# {titulo}\n\n{conteudo}\n"
+
+
+def _render_article_content(prTitulo, prConteudo):
+    vrTemplate = _load_article_format_template()
+    return vrTemplate.format(titulo=prTitulo, conteudo=prConteudo)
+
+
 def _write_article(prOutputDir, prFileName, prTitulo, prConteudo):
     os.makedirs(prOutputDir, exist_ok=True)
     vrFilePath = os.path.join(prOutputDir, prFileName)
 
     with open(vrFilePath, "w", encoding="utf-8") as vrFile:
-        vrFile.write(f"# {prTitulo}\n\n{prConteudo}\n")
+        vrFile.write(_render_article_content(prTitulo, prConteudo))
 
     return vrFilePath
 
@@ -163,8 +195,46 @@ def _write_article(prOutputDir, prFileName, prTitulo, prConteudo):
 # Artigos gerais (visão geral, estrutura do código)
 # ---------------------------------------------------------------------------
 
+def _normalize_lines(prValue):
+    if not prValue:
+        return []
+
+    if isinstance(prValue, (list, tuple, set)):
+        return [str(v).strip() for v in prValue if str(v).strip()]
+
+    return [vrLine.strip() for vrLine in str(prValue).splitlines() if vrLine.strip()]
+
+
+def _resolve_general_sections(prSections=None):
+    if prSections is not None:
+        return prSections
+
+    vrCustomThemes = _normalize_lines(consts.ARTICLE_THEMES)
+    if vrCustomThemes:
+        return [
+            {
+                "titulo": vrTema,
+                "consulta": f"Descreva detalhadamente o tema '{vrTema}'.",
+            }
+            for vrTema in vrCustomThemes
+        ]
+
+    return consts.DOC_SECTIONS_GERAIS
+
+
+def _resolve_functionalities(prFunctionalities=None):
+    if prFunctionalities is not None:
+        return _normalize_lines(prFunctionalities)
+
+    vrCustomFunctionalities = _normalize_lines(consts.CUSTOM_FUNCTIONALITIES)
+    if vrCustomFunctionalities:
+        return vrCustomFunctionalities
+
+    return None
+
+
 def GenerateGeneralArticles(prRetriever, prLLM, prPromptObj, prOutputDir, prSections=None):
-    vrSections = prSections if prSections is not None else consts.DOC_SECTIONS_GERAIS
+    vrSections = _resolve_general_sections(prSections)
     vrArticles = []
 
     for vrIndex, vrSection in enumerate(vrSections, start=1):
@@ -184,9 +254,15 @@ def GenerateGeneralArticles(prRetriever, prLLM, prPromptObj, prOutputDir, prSect
 # Regras de negócio, agrupadas por funcionalidade
 # ---------------------------------------------------------------------------
 
-def GenerateBusinessRuleArticles(prRetriever, prLLM, prPromptObj, prOutputDir):
-    print("Identificando as principais funcionalidades do sistema...")
-    vrFuncionalidades = DiscoverFunctionalities(prRetriever, prLLM)
+def GenerateBusinessRuleArticles(prRetriever, prLLM, prPromptObj, prOutputDir, prFunctionalities=None):
+    if (not consts.GENERATE_ARTICLES_REGRAS_NEGOCIO):
+        return []
+
+    vrFuncionalidades = _resolve_functionalities(prFunctionalities)
+
+    if vrFuncionalidades is None:
+        print("Identificando as principais funcionalidades do sistema...")
+        vrFuncionalidades = DiscoverFunctionalities(prRetriever, prLLM)
 
     if not vrFuncionalidades:
         print("Nenhuma funcionalidade foi identificada; artigos de regras de negócio não serão gerados.")
@@ -218,6 +294,9 @@ def GenerateBusinessRuleArticles(prRetriever, prLLM, prPromptObj, prOutputDir):
 # ---------------------------------------------------------------------------
 
 def GenerateExceptionArticles(prDocuments, prRetriever, prLLM, prPromptObj, prOutputDir):
+    if (not consts.GENERATE_ARTICLES_EXCECOES):
+        return []
+
     print("Analisando o código em busca de exceções/erros...")
     vrGrouped = code_analyzer.find_exceptions(prDocuments)
 
@@ -277,6 +356,9 @@ def GenerateExceptionArticles(prDocuments, prRetriever, prLLM, prPromptObj, prOu
 # ---------------------------------------------------------------------------
 
 def GenerateClassArticles(prDocuments, prRetriever, prLLM, prPromptObj, prOutputDir):
+    if (not consts.GENERATE_ARTICLES_CLASSES):
+        return []
+
     print("Analisando o código em busca de classes...")
     vrClasses = code_analyzer.find_classes(prDocuments)
 
@@ -402,7 +484,7 @@ def GenerateIndex(prOutputDir, prRepoName, prTree, prGeneralArticles, prBusiness
     return vrFilePath
 
 
-def GenerateRepositoryDocumentation(prRepoPath, prOutputDir, prExtraContextText=None):
+def GenerateRepositoryDocumentation(prRepoPath, prOutputDir, prExtraContextText=None, prThemes=None, prFunctionalities=None):
     """Ponto de entrada principal: lê todo o código-fonte do repositório em
     `prRepoPath`, monta uma base de conhecimento (RAG) e gera múltiplos
     artigos Markdown, um por tópico:
@@ -444,8 +526,21 @@ def GenerateRepositoryDocumentation(prRepoPath, prOutputDir, prExtraContextText=
     vrPathExcecoes = os.path.join(prOutputDir, "excecoes")
     vrPathClasses = os.path.join(prOutputDir, "classes")
 
-    vrGeneralArticles = GenerateGeneralArticles(vrRetriever, vrLLM, vrPromptObj, prOutputDir)
-    vrBusinessRuleArticles = GenerateBusinessRuleArticles(vrRetriever, vrLLM, vrPromptObj, vrPathRegras)
+    vrGeneralArticles = GenerateGeneralArticles(
+        vrRetriever,
+        vrLLM,
+        vrPromptObj,
+        prOutputDir,
+        prSections=_resolve_general_sections(prThemes),
+    )
+    vrBusinessRuleArticles = GenerateBusinessRuleArticles(
+        vrRetriever,
+        vrLLM,
+        vrPromptObj,
+        vrPathRegras,
+        prFunctionalities=prFunctionalities if prFunctionalities is not None else consts.CUSTOM_FUNCTIONALITIES,
+    )
+
     vrExceptionArticles = GenerateExceptionArticles(vrRepoDocuments, vrRetriever, vrLLM, vrPromptObj, vrPathExcecoes)
     vrClassArticles = GenerateClassArticles(vrRepoDocuments, vrRetriever, vrLLM, vrPromptObj, vrPathClasses)
 

@@ -1,16 +1,34 @@
 import os
 
-MODEL_TYPE_OLLAMA = "qwen2.5-coder:7b" # "qwen2.5-coder:0.5b"  # "llama3.2:3b" # "llama3.1:8b"
+MODEL_TYPE_OLLAMA = "qwen2.5-coder:1.5b" # "qwen2.5-coder:7b"
 MODEL_TYPE_OLLAMA_EMBEDDINGS = "nomic-embed-text"
 
 # Files de prompt
 FILE_CONFIG_PROMPT = "./config/prompt.txt"
 FILE_CONFIG_PROMPT_FUNCIONALIDADES = "./config/prompt_funcionalidades.txt"
+FILE_CONFIG_ARTICLE_FORMAT = "./config/article_format.txt"
+FILE_CONFIG_CUSTOM_FUNCTIONALITIES = "./config/functionalidades.txt"
+
+# Template usado para escrever cada artigo Markdown.
+# Pode ser sobrescrito por variável de ambiente ARTICLE_FORMAT_TEMPLATE.
+ARTICLE_FORMAT_TEMPLATE = os.environ.get("ARTICLE_FORMAT_TEMPLATE")
+
+
+def _read_optional_config_text(prFilePath):
+    if not prFilePath or not os.path.exists(prFilePath):
+        return None
+
+    with open(prFilePath, "r", encoding="utf-8") as vrFile:
+        vrContent = vrFile.read().strip()
+
+    return vrContent or None
 
 # Path
 PATH_INPUT = "./input"
 PATH_OUTPUT = "./output"
 PATH_OLLAMA = "http://ollama:11434"
+PATH_FAISS_INDEX = os.environ.get("FAISS_INDEX_PATH", PATH_OUTPUT + "/faiss_index")
+USE_FAISS_CACHE = os.environ.get("USE_FAISS_CACHE", "true").lower() in {"1", "true", "yes", "on"}
 
 # Repositório de código a ser documentado.
 # Pode ser sobrescrito por variável de ambiente REPO_PATH ou por argumento de linha de comando
@@ -93,6 +111,8 @@ MAX_CLASSES = 100
 # Artigos "gerais" da documentação técnica (um arquivo Markdown por item desta lista).
 # Cada item dispara uma consulta própria à base vetorial (RAG), permitindo que o
 # modelo produza um conteúdo focado mesmo com uma janela de contexto pequena.
+# Pode ser sobrescrito por variável de ambiente ARTICLE_THEMES (lista de temas, um por linha).
+ARTICLE_THEMES = os.environ.get("ARTICLE_THEMES", "")
 DOC_SECTIONS_GERAIS = [
     {
         "titulo": "Visão Geral e Arquitetura",
@@ -112,6 +132,11 @@ DOC_SECTIONS_GERAIS = [
     },
 ]
 
+# Funcionalidades personalizadas fornecidas pelo usuário ou por configuração.
+# Cada funcionalidade deve estar listada em uma linha do arquivo de configuração.
+# Se o arquivo estiver ausente ou em branco, esta variável fica como None.
+CUSTOM_FUNCTIONALITIES = _read_optional_config_text(FILE_CONFIG_CUSTOM_FUNCTIONALITIES)
+
 # Consulta usada para descobrir, via RAG, o contexto geral do repositório antes de
 # pedir ao modelo para listar as principais funcionalidades/módulos funcionais.
 QUERY_DESCOBRIR_FUNCIONALIDADES = (
@@ -120,24 +145,26 @@ QUERY_DESCOBRIR_FUNCIONALIDADES = (
 
 # Template de consulta usada para gerar o artigo de regras de negócio de UMA funcionalidade
 QUERY_REGRA_NEGOCIO_POR_FUNCIONALIDADE = (
-    "Descreva em detalhes as regras de negócio da funcionalidade \"{funcionalidade}\": "
-    "validações, cálculos, condições, fluxos de decisão e workflows relacionados a ela, "
-    "explicando o racional de negócio por trás de cada regra, de forma compreensível "
-    "para analistas de negócio."
+    "Escreva um artigo detalhado sobre a funcionalidade \"{funcionalidade}\" voltado a analistas "
+    "de sistemas e desenvolvedores. Explique a regra de negócio em questão, incluindo validações, "
+    "cálculos, condições, fluxos de decisão e workflows relacionados, detalhando também a "
+    "implementação no código, os principais pontos de entrada/saída, os módulos ou funções "
+    "envolvidos e onde essa regra é disparada no sistema. Separe a descrição em quatro seções: "
+    "1) Visão Geral, 2) Regras de Negócio, 3) Detalhes de Implementação, 4) Pontos de Disparo e Fluxos."
 )
 
 # Template de consulta usada para gerar o artigo de UMA exceção específica
 QUERY_EXCECAO = (
     "Explique a exceção/erro \"{nome}\" encontrada no código (ocorrências conhecidas: "
     "{ocorrencias}). Descreva em que situação ela ocorre, como é tratada ou reportada, "
-    "e qual o impacto para o usuário final ou para o sistema."
+    "e qual o impacto para o usuário final ou para o sistema. Separe a descrição em três seções: 1) Visão Geral, 2) Condições de Ocorrência, 3) Tratamento e Impacto. "
 )
 
 # Template de consulta usada para gerar o artigo de UMA classe específica
 QUERY_CLASSE = (
     "Explique o propósito e o funcionamento da classe \"{nome}\" (definida em {arquivo}): "
     "qual sua responsabilidade no sistema, como ela é utilizada, e o racional de negócio "
-    "por trás do seu comportamento, caso aplicável."
+    "por trás do seu comportamento, caso aplicável. Separe a descrição em três seções: 1) Visão Geral, 2) Responsabilidades, 3) Fluxos e Workflows onde a classe é utilizada. "
 )
 
 # Temperature
@@ -150,3 +177,8 @@ MAX_NEW_TOKENS_MEDIUM = 1024  # Para respostas médias
 MAX_NEW_TOKENS_LONG = 2048  # Para respostas longas
 TOP_P = 0.5  # Para diversidade controlada nas respostas
 TOP_K = 50  # Limita tokens a considerar
+
+# Flags de geração de artigos
+GENERATE_ARTICLES_REGRAS_NEGOCIO = True
+GENERATE_ARTICLES_EXCECOES = False
+GENERATE_ARTICLES_CLASSES = False
